@@ -1,0 +1,77 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: taskqueue
+      POSTGRES_USER: taskqueue
+      POSTGRES_PASSWORD: taskqueue
+    ports:
+      # Host port remapped to 5434 to avoid clashing with other local Postgres
+      # containers; only matters for `mvn spring-boot:run` against this same
+      # DB from the host. Containers below talk to `postgres:5432` directly
+      # over the compose network, unaffected by this mapping.
+      - "5434:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U taskqueue -d taskqueue"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # Serves the REST API only — polling disabled so it never competes with the
+  # worker pool for jobs. This is the "API Server" component from PLAN.md.
+  api:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/taskqueue
+      SPRING_DATASOURCE_USERNAME: taskqueue
+      SPRING_DATASOURCE_PASSWORD: taskqueue
+      WORKER_ENABLED: "false"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Three independent worker instances, same image as `api`, polling enabled.
+  # They're stateless and horizontally scalable: each claims jobs via
+  # SELECT ... FOR UPDATE SKIP LOCKED, so running any number of these against
+  # the same Postgres is safe (verified in TASKS.md Week 2). No host port is
+  # published — nothing outside the compose network needs to reach them
+  # directly, they just poll Postgres.
+  worker-1:
+    build: .
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/taskqueue
+      SPRING_DATASOURCE_USERNAME: taskqueue
+      SPRING_DATASOURCE_PASSWORD: taskqueue
+      WORKER_ENABLED: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  worker-2:
+    build: .
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/taskqueue
+      SPRING_DATASOURCE_USERNAME: taskqueue
+      SPRING_DATASOURCE_PASSWORD: taskqueue
+      WORKER_ENABLED: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  worker-3:
+    build: .
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/taskqueue
+      SPRING_DATASOURCE_USERNAME: taskqueue
+      SPRING_DATASOURCE_PASSWORD: taskqueue
+      WORKER_ENABLED: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:

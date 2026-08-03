@@ -1,0 +1,32 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: task-queue
+  datasource:
+    url: jdbc:postgresql://localhost:5434/taskqueue
+    username: taskqueue
+    password: taskqueue
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        format_sql: true
+    open-in-view: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+logging:
+  level:
+    root: INFO
+    com.joanna.taskqueue: DEBUG
+
+worker:
+  enabled: true
+  poll-interval-ms: 2000
+  lock-lease-minutes: 5
+  backoff-base-seconds: 5
+  backoff-max-seconds: 300

@@ -1,0 +1,14 @@
+target/
+.idea/
+*.iml
+.vscode/
+.DS_Store
+*.log
+.env
+
+# Local planning notes — not meant for the public repo
+PLAN.md
+TASKS.md
+
+# Claude Code local (per-user) settings
+.claude/settings.local.json
